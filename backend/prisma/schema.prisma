@@ -1,0 +1,478 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model seg_roles {
+  id          Int              @id @default(autoincrement())
+  nombre      String           @unique @db.VarChar(30)
+  descripcion String?          @db.Text
+  permisos    seg_rol_permiso[]
+  usuarios    seg_usuarios[]
+}
+
+model seg_permisos {
+  id      Int               @id @default(autoincrement())
+  modulo  String            @db.VarChar(50)
+  accion  String            @db.VarChar(20)
+  roles   seg_rol_permiso[]
+  @@unique([modulo, accion])
+}
+
+model seg_rol_permiso {
+  rol_id     Int
+  permiso_id Int
+  rol        seg_roles    @relation(fields: [rol_id], references: [id])
+  permiso    seg_permisos @relation(fields: [permiso_id], references: [id])
+  @@id([rol_id, permiso_id])
+}
+
+model seg_usuarios {
+  id               Int            @id @default(autoincrement())
+  email            String         @unique @db.VarChar(100)
+  password_hash    String         @db.Text
+  nombre           String?        @db.VarChar(80)
+  apellido         String?        @db.VarChar(80)
+  telefono         String?        @db.VarChar(20)
+  rol_id           Int
+  activo           Boolean        @default(true)
+  email_verificado Boolean        @default(false)
+  reset_token      String?        @db.VarChar(255)
+  reset_expires    DateTime?
+  created_at       DateTime       @default(now())
+  updated_at       DateTime       @updatedAt
+  rol              seg_roles      @relation(fields: [rol_id], references: [id])
+  refresh_tokens   refresh_token[]
+  cliente          cli_clientes?
+  productos_created cat_productos[] @relation("ProductoCreatedBy")
+  productos_updated cat_productos[] @relation("ProductoUpdatedBy")
+  historial_ordenes ord_historial_estados[]
+  movimientos       inv_movimientos_inventario[]
+  ajustes           inv_ajustes[]
+  ordenes_compra    inv_ordenes_compra[]
+  recepciones       inv_recepciones[]
+}
+
+model refresh_token {
+  id          Int          @id @default(autoincrement())
+  token       String       @unique @db.Text
+  usuario_id  Int
+  expires_at  DateTime
+  revoked     Boolean      @default(false)
+  created_at  DateTime     @default(now())
+  usuario     seg_usuarios @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+}
+
+model cat_categorias {
+  id         Int              @id @default(autoincrement())
+  nombre     String           @unique @db.VarChar(100)
+  slug       String           @unique @db.VarChar(120)
+  padre_id   Int?
+  activo     Boolean          @default(true)
+  created_at DateTime         @default(now())
+  updated_at DateTime         @updatedAt
+  padre      cat_categorias?  @relation("CategoriaPadre", fields: [padre_id], references: [id])
+  hijos      cat_categorias[] @relation("CategoriaPadre")
+  productos  cat_productos[]
+}
+
+model cat_marcas {
+  id         Int             @id @default(autoincrement())
+  nombre     String          @unique @db.VarChar(80)
+  activo     Boolean         @default(true)
+  created_at DateTime        @default(now())
+  productos  cat_productos[]
+}
+
+model cat_unidades_medida {
+  id           Int             @id @default(autoincrement())
+  nombre       String          @unique @db.VarChar(20)
+  abreviatura  String?         @db.VarChar(5)
+  productos    cat_productos[]
+}
+
+model cat_productos {
+  id               Int                      @id @default(autoincrement())
+  sku              String                   @unique @db.VarChar(50)
+  nombre           String                   @db.VarChar(200)
+  descripcion_corta String?                 @db.VarChar(300)
+  descripcion_larga String?                 @db.Text
+  categoria_id     Int
+  marca_id         Int?
+  unidad_medida_id Int?
+  precio_costo     Decimal                  @db.Decimal(12, 2)
+  precio_venta     Decimal                  @db.Decimal(12, 2)
+  precio_oferta    Decimal?                 @db.Decimal(12, 2)
+  oferta_inicio    DateTime?                @db.Date
+  oferta_fin       DateTime?                @db.Date
+  peso             Decimal?                 @db.Decimal(10, 2)
+  dimensiones      String?                  @db.VarChar(100)
+  stock_minimo     Int                      @default(0)
+  activo           Boolean                  @default(true)
+  created_by       Int?
+  updated_by       Int?
+  created_at       DateTime                 @default(now())
+  updated_at       DateTime                 @updatedAt
+  categoria        cat_categorias           @relation(fields: [categoria_id], references: [id])
+  marca            cat_marcas?              @relation(fields: [marca_id], references: [id])
+  unidad_medida    cat_unidades_medida?     @relation(fields: [unidad_medida_id], references: [id])
+  creado_por       seg_usuarios?            @relation("ProductoCreatedBy", fields: [created_by], references: [id])
+  actualizado_por  seg_usuarios?            @relation("ProductoUpdatedBy", fields: [updated_by], references: [id])
+  imagenes         cat_imagenes_producto[]
+  atributos        cat_producto_atributo[]
+  etiquetas        cat_producto_etiqueta[]
+  items_carrito    ord_items_carrito[]
+  items_orden      ord_items_orden[]
+  stock            inv_stock_producto?
+  movimientos      inv_movimientos_inventario[]
+  resenas          cli_resenas_producto[]
+  historial_nav    cli_historial_navegacion[]
+}
+
+model cat_imagenes_producto {
+  id          Int           @id @default(autoincrement())
+  producto_id Int
+  url         String        @db.VarChar(500)
+  orden       Int           @default(0)
+  principal   Boolean       @default(false)
+  producto    cat_productos @relation(fields: [producto_id], references: [id], onDelete: Cascade)
+}
+
+model cat_atributos {
+  id      Int                    @id @default(autoincrement())
+  nombre  String                 @unique @db.VarChar(50)
+  valores cat_valores_atributo[]
+}
+
+model cat_valores_atributo {
+  id           Int                     @id @default(autoincrement())
+  atributo_id  Int
+  valor        String                  @db.VarChar(100)
+  atributo     cat_atributos           @relation(fields: [atributo_id], references: [id])
+  productos    cat_producto_atributo[]
+  @@unique([atributo_id, valor])
+}
+
+model cat_producto_atributo {
+  producto_id        Int
+  valor_atributo_id  Int
+  producto           cat_productos        @relation(fields: [producto_id], references: [id], onDelete: Cascade)
+  valor_atributo     cat_valores_atributo @relation(fields: [valor_atributo_id], references: [id], onDelete: Cascade)
+  @@id([producto_id, valor_atributo_id])
+}
+
+model cat_etiquetas {
+  id       Int                     @id @default(autoincrement())
+  nombre   String                  @unique @db.VarChar(50)
+  slug     String                  @unique @db.VarChar(60)
+  productos cat_producto_etiqueta[]
+}
+
+model cat_producto_etiqueta {
+  producto_id Int
+  etiqueta_id Int
+  producto    cat_productos @relation(fields: [producto_id], references: [id], onDelete: Cascade)
+  etiqueta    cat_etiquetas @relation(fields: [etiqueta_id], references: [id], onDelete: Cascade)
+  @@id([producto_id, etiqueta_id])
+}
+
+model cli_clientes {
+  id          Int                    @id @default(autoincrement())
+  usuario_id  Int                    @unique
+  created_at  DateTime               @default(now())
+  usuario     seg_usuarios           @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+  direcciones cli_direcciones[]
+  carritos    ord_carritos[]
+  ordenes     ord_ordenes[]
+  lista_deseos cli_lista_deseos?
+  resenas     cli_resenas_producto[]
+  historial   cli_historial_navegacion[]
+}
+
+model cli_direcciones {
+  id              Int          @id @default(autoincrement())
+  cliente_id      Int
+  nombre_completo String?      @db.VarChar(160)
+  direccion_linea1 String      @db.VarChar(200)
+  direccion_linea2 String?     @db.VarChar(200)
+  ciudad          String       @db.VarChar(100)
+  departamento    String?      @db.VarChar(100)
+  codigo_postal   String?      @db.VarChar(20)
+  telefono        String?      @db.VarChar(20)
+  principal       Boolean      @default(false)
+  created_at      DateTime     @default(now())
+  cliente         cli_clientes @relation(fields: [cliente_id], references: [id], onDelete: Cascade)
+  ordenes         ord_ordenes[]
+}
+
+model cli_lista_deseos {
+  id         Int                      @id @default(autoincrement())
+  cliente_id Int                      @unique
+  nombre     String                   @default("Lista de deseos") @db.VarChar(50)
+  created_at DateTime                 @default(now())
+  cliente    cli_clientes             @relation(fields: [cliente_id], references: [id], onDelete: Cascade)
+  items      cli_items_lista_deseos[]
+}
+
+model cli_items_lista_deseos {
+  id              Int              @id @default(autoincrement())
+  lista_id        Int
+  producto_id     Int
+  fecha_agregado  DateTime         @default(now())
+  lista           cli_lista_deseos @relation(fields: [lista_id], references: [id], onDelete: Cascade)
+  @@unique([lista_id, producto_id])
+}
+
+model cli_resenas_producto {
+  id          Int           @id @default(autoincrement())
+  producto_id Int?
+  cliente_id  Int?
+  calificacion Int?
+  comentario  String?       @db.Text
+  fecha       DateTime      @default(now())
+  moderado    Boolean       @default(false)
+  producto    cat_productos? @relation(fields: [producto_id], references: [id])
+  cliente     cli_clientes?  @relation(fields: [cliente_id], references: [id])
+}
+
+model cli_historial_navegacion {
+  id          Int           @id @default(autoincrement())
+  cliente_id  Int?
+  producto_id Int?
+  fecha_visita DateTime     @default(now())
+  cliente     cli_clientes?  @relation(fields: [cliente_id], references: [id])
+  producto    cat_productos? @relation(fields: [producto_id], references: [id])
+}
+
+model ord_estados_orden {
+  id       Int                    @id @default(autoincrement())
+  nombre   String                 @unique @db.VarChar(30)
+  codigo   String?                @unique @db.VarChar(20)
+  ordenes  ord_ordenes[]
+  historial ord_historial_estados[]
+}
+
+model ord_metodos_envio {
+  id                   Int           @id @default(autoincrement())
+  nombre               String        @db.VarChar(50)
+  costo                Decimal       @default(0) @db.Decimal(10, 2)
+  tiempo_estimado_dias Int?
+  activo               Boolean       @default(true)
+  ordenes              ord_ordenes[]
+}
+
+model ord_carritos {
+  id         Int                 @id @default(autoincrement())
+  cliente_id Int?
+  session_id String?             @db.VarChar(100)
+  created_at DateTime            @default(now())
+  updated_at DateTime            @updatedAt
+  cliente    cli_clientes?       @relation(fields: [cliente_id], references: [id], onDelete: SetNull)
+  items      ord_items_carrito[]
+}
+
+model ord_items_carrito {
+  id                   Int           @id @default(autoincrement())
+  carrito_id           Int
+  producto_id          Int
+  cantidad             Int
+  variante_seleccionada Json?
+  precio_unitario      Decimal       @db.Decimal(12, 2)
+  created_at           DateTime      @default(now())
+  carrito              ord_carritos  @relation(fields: [carrito_id], references: [id], onDelete: Cascade)
+  producto             cat_productos @relation(fields: [producto_id], references: [id])
+}
+
+model ord_ordenes {
+  id                Int                    @id @default(autoincrement())
+  codigo            String                 @unique @db.VarChar(20)
+  cliente_id        Int
+  estado_id         Int
+  subtotal          Decimal                @db.Decimal(12, 2)
+  impuestos         Decimal                @default(0) @db.Decimal(12, 2)
+  total             Decimal                @db.Decimal(12, 2)
+  direccion_envio_id Int
+  metodo_envio_id   Int?
+  metodo_pago       String?                @db.VarChar(50)
+  pago_referencia   String?                @db.VarChar(100)
+  fecha_orden       DateTime               @default(now())
+  fecha_pago        DateTime?
+  fecha_envio       DateTime?
+  fecha_entrega     DateTime?
+  notas             String?                @db.Text
+  created_at        DateTime               @default(now())
+  updated_at        DateTime               @updatedAt
+  cliente           cli_clientes           @relation(fields: [cliente_id], references: [id])
+  estado            ord_estados_orden      @relation(fields: [estado_id], references: [id])
+  direccion_envio   cli_direcciones        @relation(fields: [direccion_envio_id], references: [id])
+  metodo_envio      ord_metodos_envio?     @relation(fields: [metodo_envio_id], references: [id])
+  items             ord_items_orden[]
+  historial_estados ord_historial_estados[]
+  pagos             ord_pagos[]
+  movimientos       inv_movimientos_inventario[]
+}
+
+model ord_items_orden {
+  id                   Int           @id @default(autoincrement())
+  orden_id             Int
+  producto_id          Int
+  cantidad             Int
+  precio_unitario      Decimal       @db.Decimal(12, 2)
+  variante_seleccionada Json?
+  orden                ord_ordenes   @relation(fields: [orden_id], references: [id], onDelete: Cascade)
+  producto             cat_productos @relation(fields: [producto_id], references: [id])
+}
+
+model ord_historial_estados {
+  id         Int               @id @default(autoincrement())
+  orden_id   Int
+  estado_id  Int
+  usuario_id Int?
+  comentario String?           @db.Text
+  created_at DateTime          @default(now())
+  orden      ord_ordenes       @relation(fields: [orden_id], references: [id], onDelete: Cascade)
+  estado     ord_estados_orden @relation(fields: [estado_id], references: [id])
+  usuario    seg_usuarios?     @relation(fields: [usuario_id], references: [id])
+}
+
+model ord_pagos {
+  id          Int                      @id @default(autoincrement())
+  orden_id    Int
+  monto       Decimal                  @db.Decimal(12, 2)
+  metodo_pago String?                  @db.VarChar(50)
+  referencia  String?                  @db.VarChar(100)
+  estado      String                   @default("pendiente") @db.VarChar(20)
+  fecha_pago  DateTime?
+  created_at  DateTime                 @default(now())
+  orden       ord_ordenes              @relation(fields: [orden_id], references: [id])
+  transacciones ord_transacciones_pago[]
+}
+
+model ord_transacciones_pago {
+  id                Int       @id @default(autoincrement())
+  pago_id           Int?
+  transaccion_id    String?   @unique @db.VarChar(100)
+  gateway_respuesta Json?
+  created_at        DateTime  @default(now())
+  pago              ord_pagos? @relation(fields: [pago_id], references: [id])
+}
+
+model inv_proveedores {
+  id           Int                  @id @default(autoincrement())
+  razon_social String               @db.VarChar(120)
+  ruc          String?              @unique @db.VarChar(20)
+  email        String?              @db.VarChar(100)
+  telefono     String?              @db.VarChar(20)
+  direccion    String?              @db.Text
+  activo       Boolean              @default(true)
+  ordenes_compra inv_ordenes_compra[]
+}
+
+model inv_stock_producto {
+  id               Int           @id @default(autoincrement())
+  producto_id      Int           @unique
+  stock_fisico     Int           @default(0)
+  stock_reservado  Int           @default(0)
+  updated_at       DateTime      @updatedAt
+  producto         cat_productos @relation(fields: [producto_id], references: [id], onDelete: Cascade)
+}
+
+model inv_movimientos_inventario {
+  id             Int           @id @default(autoincrement())
+  producto_id    Int
+  tipo           String        @db.VarChar(20)
+  cantidad       Int
+  motivo         String?       @db.VarChar(100)
+  orden_venta_id Int?
+  usuario_id     Int?
+  created_at     DateTime      @default(now())
+  producto       cat_productos @relation(fields: [producto_id], references: [id])
+  orden_venta    ord_ordenes?  @relation(fields: [orden_venta_id], references: [id], onDelete: SetNull)
+  usuario        seg_usuarios? @relation(fields: [usuario_id], references: [id])
+}
+
+model inv_ajustes {
+  id         Int                  @id @default(autoincrement())
+  codigo     String?              @unique @db.VarChar(20)
+  motivo     String?              @db.VarChar(100)
+  usuario_id Int?
+  fecha      DateTime             @default(now())
+  usuario    seg_usuarios?        @relation(fields: [usuario_id], references: [id])
+  detalles   inv_detalle_ajuste[]
+}
+
+model inv_detalle_ajuste {
+  id          Int          @id @default(autoincrement())
+  ajuste_id   Int?
+  producto_id Int?
+  cantidad    Int
+  tipo_ajuste String?      @db.VarChar(10)
+  ajuste      inv_ajustes? @relation(fields: [ajuste_id], references: [id], onDelete: Cascade)
+}
+
+model inv_ordenes_compra {
+  id             Int                        @id @default(autoincrement())
+  proveedor_id   Int?
+  fecha_orden    DateTime?                  @db.Date
+  fecha_esperada DateTime?                  @db.Date
+  estado         String?                    @db.VarChar(20)
+  total          Decimal?                   @db.Decimal(12, 2)
+  created_by     Int?
+  proveedor      inv_proveedores?           @relation(fields: [proveedor_id], references: [id])
+  creado_por     seg_usuarios?              @relation(fields: [created_by], references: [id])
+  detalles       inv_detalle_orden_compra[]
+  recepciones    inv_recepciones[]
+}
+
+model inv_detalle_orden_compra {
+  id               Int                @id @default(autoincrement())
+  orden_compra_id  Int?
+  producto_id      Int?
+  cantidad         Int?
+  precio_unitario  Decimal?           @db.Decimal(12, 2)
+  orden_compra     inv_ordenes_compra? @relation(fields: [orden_compra_id], references: [id])
+}
+
+model inv_recepciones {
+  id               Int                @id @default(autoincrement())
+  orden_compra_id  Int?
+  fecha_recepcion  DateTime?          @db.Date
+  usuario_id       Int?
+  observaciones    String?            @db.Text
+  orden_compra     inv_ordenes_compra? @relation(fields: [orden_compra_id], references: [id])
+  usuario          seg_usuarios?      @relation(fields: [usuario_id], references: [id])
+}
+
+model monedas {
+  id      Int           @id @default(autoincrement())
+  codigo  String        @unique @db.VarChar(3)
+  nombre  String?       @db.VarChar(30)
+  simbolo String?       @db.VarChar(5)
+  activo  Boolean       @default(true)
+}
+
+model configuracion_sistema {
+  clave          String        @id @db.VarChar(50)
+  valor          String?       @db.Text
+  descripcion    String?       @db.Text
+  actualizado_por Int?
+  updated_at     DateTime      @updatedAt
+}
+
+model auditoria_registro {
+  id              BigInt    @id @default(autoincrement())
+  usuario_id      Int?
+  accion          String?   @db.VarChar(20)
+  modulo          String?   @db.VarChar(50)
+  tabla_afectada  String?   @db.VarChar(50)
+  registro_id     Int?
+  datos_anteriores Json?
+  datos_nuevos    Json?
+  ip_address      String?   @db.VarChar(45)
+  user_agent      String?   @db.Text
+  created_at      DateTime  @default(now())
+}
