@@ -1,7 +1,10 @@
 import axios from 'axios';
 
+const DEFAULT_API_URL = 'http://localhost:4000/api/v1';
+const API_BASE_URL = (import.meta.env.VITE_API_URL || DEFAULT_API_URL).replace(/\/+$/, '');
+
 const api = axios.create({
-  baseURL: 'http://localhost:4000/api/v1',
+  baseURL: API_BASE_URL,
   withCredentials: true,
 });
 
@@ -10,7 +13,7 @@ let refreshPromise: Promise<string | null> | null = null;
 async function refreshAccessToken() {
   if (!refreshPromise) {
     refreshPromise = axios
-      .post('http://localhost:4000/api/v1/auth/refresh', {
+      .post(`${API_BASE_URL}/auth/refresh`, {
         refreshToken: localStorage.getItem('refreshToken'),
       }, {
         withCredentials: true,

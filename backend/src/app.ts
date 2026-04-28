@@ -8,9 +8,20 @@ import { logger } from './utils/logger';
 import routes from './routes';
 
 const app = express();
+const allowedOrigins = new Set(config.FRONTEND_URLS);
 
 app.use(helmet());
-app.use(cors({ origin: config.FRONTEND_URL, credentials: true }));
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.has(origin)) {
+      callback(null, true);
+      return;
+    }
+
+    callback(new Error('CORS origin not allowed'));
+  },
+  credentials: true,
+}));
 app.use(express.json({ limit: '10mb' }));
 
 if (config.NODE_ENV === 'production') {

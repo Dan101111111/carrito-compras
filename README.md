@@ -432,6 +432,41 @@ npm run dev
 npm run dev
 ```
 
+## Deploy (Backend en Render + Frontend en Vercel)
+
+### Backend (Render)
+
+Este repositorio ya incluye `render.yaml` en la raíz para crear el servicio web del backend (usa `rootDir: backend`).
+
+1. En Render, crea un **Web Service** desde este repo (o usa Blueprint).
+2. Configura las variables de entorno del backend:
+   - `DATABASE_URL`
+   - `JWT_ACCESS_SECRET`
+   - `JWT_REFRESH_SECRET`
+   - `FRONTEND_URL` (URL pública de Vercel)
+   - `FRONTEND_URLS` (lista separada por coma para dominios permitidos, por ejemplo producción + preview)
+   - Variables SMTP/Culqi si las usas
+3. El servicio ejecuta:
+   - Build: `npm ci && npm run build && npx prisma generate`
+   - Start: `npx prisma migrate deploy && npm run start`
+4. Health check: `GET /health`
+
+### Frontend (Vercel)
+
+El frontend ya incluye `frontend/vercel.json` para Vite + SPA rewrite.
+
+1. En Vercel, importa este repo y selecciona `frontend` como **Root Directory**.
+2. Define la variable:
+   - `VITE_API_URL` = `https://TU_BACKEND_RENDER/api/v1`
+3. Deploy.
+
+### Orden recomendado
+
+1. Desplegar backend en Render.
+2. Copiar URL pública del backend y configurarla en `VITE_API_URL` de Vercel.
+3. Desplegar frontend en Vercel.
+4. Actualizar en Render `FRONTEND_URL`/`FRONTEND_URLS` con el dominio final de Vercel.
+
 ## 13. Observación importante sobre dashboard y reportes
 
 - El dashboard combina bloques globales y bloques de últimos 30 días.
